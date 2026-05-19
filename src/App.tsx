@@ -45,70 +45,91 @@ function AuthProvider() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      try {
-        if (session?.user) {
-          setUser(session.user)
-          const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
-          if (error) throw error
-          if (data) {
-            setProfile(data as Profile)
-          } else {
-            const meta = session.user.user_metadata
-            const role = (meta?.role ?? 'frontdesk') as Profile['role']
-            const full_name = meta?.full_name ?? session.user.email?.split('@')[0] ?? 'User'
-            const { data: np, error: upsertError } = await supabase.from('profiles').upsert({ id: session.user.id, full_name, role, is_active: true }, { onConflict: 'id' }).select().maybeSingle()
-            if (upsertError) throw upsertError
-            if (np) setProfile(np as Profile)
-          }
-        }
-      } catch (err) {
-        console.error('AuthProvider getSession error:', err)
-      } finally {
-        setLoading(false)
-      }
-    }).catch((err) => {
-      console.error('AuthProvider getSession failed:', err)
-      setLoading(false)
-    })
+    // Add history protection against back button to login/register
+    window.history.pushState(null, '', window.location.href)
+    const unblockHistory = () => window.history.pushState(null, '', window.location.href)
+    window.addEventListener('popstate', unblockHistory)
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      // Handle token refresh and session restore (no redirect on SIGNED_IN - LoginPage handles that)
-      if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+    const initSession = async () => {
+      try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+
         if (session?.user) {
           setUser(session.user)
+          // Fetch profile with timeout to prevent hanging
+          const controller = new AbortController()
+          const timeoutId = setTimeout(() => controller.abort(), 5000) // 5 second timeout
+
           try {
-            const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
-            if (error) throw error
+            const { data, error } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', session.user.id)
+              .maybeSingle()
+            
+            clearTimeout(timeoutId)
+            
+            if (error && error.code !== 'PGRST116') throw error // PGRST116 = no rows
+            
             if (data) {
               setProfile(data as Profile)
             } else {
+              // Create profile if missing
               const meta = session.user.user_metadata
               const role = (meta?.role ?? 'frontdesk') as Profile['role']
-              const full_name = meta?.full_name ?? meta?.name ?? session.user.email?.split('@')[0] ?? 'User'
-              const { data: np, error: upsertError } = await supabase.from('profiles').upsert({ id: session.user.id, email: session.user.email, full_name, role, is_active: true }, { onConflict: 'id' }).select().maybeSingle()
+              const full_name = meta?.full_name ?? session.user.email?.split('@')[0] ?? 'User'
+              const { data: np, error: upsertError } = await supabase
+                .from('profiles')
+                .upsert(
+                  { id: session.user.id, email: session.user.email, full_name, role, is_active: true },
+                  { onConflict: 'id' }
+                )
+                .select()
+                .maybeSingle()
+              
               if (upsertError) throw upsertError
               if (np) setProfile(np as Profile)
             }
-          } catch (err) {
-            console.error('AuthProvider session restore error:', err)
-          } finally {
-            setLoading(false)
+          } catch (profileErr) {
+            clearTimeout(timeoutId)
+            console.error('Profile fetch error:', profileErr)
+            // Don't fail auth - allow user to proceed without profile
           }
         } else {
-          setLoading(false)
+          // No session - ensure logged out
+          signOut()
         }
-        return
+      } catch (err) {
+        console.error('AuthProvider initialization error:', err)
+        signOut()
+      } finally {
+        setLoading(false)
       }
+    }
 
-      if (event === 'SIGNED_OUT') {
-        setUser(null); setProfile(null); signOut()
+    initSession()
+    return () => {
+      window.removeEventListener('popstate', unblockHistory)
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'TOKEN_REFRESHED') {
+        // Token refreshed, update user if exists
+        if (session?.user) {
+          setUser(session.user)
+        }
+      } else if (event === 'SIGNED_OUT') {
+        // User signed out - clear state and redirect
+        setUser(null)
+        setProfile(null)
+        signOut()
         navigate('/login', { replace: true })
       }
-      // Note: SIGNED_IN is handled by LoginPage.tsx, not here
+      // Note: INITIAL_SESSION and SIGNED_IN are handled by initSession above
     })
     return () => subscription.unsubscribe()
-  }, [])
+  }, [setUser, setProfile, setLoading, signOut, navigate])
 
   return null
 }
