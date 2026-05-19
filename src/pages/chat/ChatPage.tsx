@@ -168,10 +168,11 @@ export function ChatPage() {
         })
         
         if (error) {
-            if (error.message.includes('bucket')) {
+            console.error('[v0] File upload error:', error)
+            if (error.message.includes('bucket') || error.message.includes('not found')) {
                 throw new Error('Storage bucket "files" not found. Please contact admin.')
             }
-            throw error
+            throw new Error(error.message || 'Failed to upload file')
         }
 
         const { data: { publicUrl } } = supabase.storage.from('files').getPublicUrl(data.path)
@@ -184,7 +185,7 @@ export function ChatPage() {
         mutationFn: async ({ content, attachment }: { content?: string; attachment?: { url: string; type: 'image' | 'document'; name: string } }) => {
             if (!profile || !activeUser) throw new Error('No active conversation')
             let messageContent = content?.trim() || ''
-            if (replyingTo) {
+            if (replyingTo && replyingTo.content) {
                 const quote = replyingTo.content.length > 80
                     ? `"${replyingTo.content.slice(0, 80)}..."`
                     : `"${replyingTo.content}"`
@@ -204,9 +205,10 @@ export function ChatPage() {
             setText('')
             setReplyingTo(null)
             setShowAttachments(false)
-            qc.invalidateQueries({ queryKey: ['messages', profile?.id, activeUser?.id] })
-            qc.invalidateQueries({ queryKey: ['staff-list'] })
+            setPendingAttachment(null)
             if (profile && activeUser) {
+                qc.invalidateQueries({ queryKey: ['messages', profile.id, activeUser.id] })
+                qc.invalidateQueries({ queryKey: ['staff-list'] })
                 notify({
                     type: 'system',
                     title: `New message from ${profile.full_name || 'A staff member'}`,
