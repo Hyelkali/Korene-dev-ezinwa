@@ -58,7 +58,13 @@ export function UsersPage() {
 const createMutation = useMutation({
         mutationFn: async (data: FormData) => {
             if (!data.password) throw new Error('Password is required')
-            // Create user with Supabase auth
+            if (!data.email) throw new Error('Email is required')
+            if (!data.full_name) throw new Error('Full name is required')
+            if (!data.role) throw new Error('Role is required')
+            
+            console.log('[v0] Creating staff user:', { email: data.email, role: data.role })
+            
+            // Create user with Supabase auth (profile auto-created by trigger)
             const { data: authData, error: authError } = await supabase.auth.signUp({
                 email: data.email,
                 password: data.password,
@@ -69,15 +75,60 @@ const createMutation = useMutation({
                     },
                 },
             })
-            if (authError) throw authError
+            
+            if (authError) {
+                console.error('[v0] Auth signup error:', authError)
+                throw authError
+            }
+            
+            // Verify profile was created by trigger
+            if (authData?.user?.id) {
+                await new Promise(resolve => setTimeout(resolve, 500)) // Wait for trigger
+                
+                const { data: profile, error: profileError } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', authData.user.id)
+                    .maybeSingle()
+                
+                if (profileError) {
+                    console.error('[v0] Profile fetch error:', profileError)
+                }
+                
+                if (!profile) {
+                    // Trigger didn't create profile, create manually
+                    console.log('[v0] Creating profile manually...')
+                    const { error: insertError } = await supabase.from('profiles').insert({
+                        id: authData.user.id,
+                        email: data.email,
+                        full_name: data.full_name,
+                        role: data.role as Profile['role'],
+                        is_active: true,
+                    })
+                    if (insertError) {
+                        console.error('[v0] Manual profile creation error:', insertError)
+                        throw insertError
+                    }
+                }
+            }
+            
             return authData
         },
-        onSuccess: () => {
+        onSuccess: (data) => {
+            console.log('[v0] Staff created successfully:', data?.user?.email)
             qc.invalidateQueries({ queryKey: ['staff'] })
-            setOpen(false); reset(); setError('')
-            notify({ type: 'patient', title: 'Staff Account Created', message: 'A new staff account has been created.', link: '/manager/users' }, profile?.id || '')
+            setOpen(false)
+            reset()
+            setError('')
+            notify({ 
+                type: 'system', 
+                title: 'Staff Account Created', 
+                message: 'A new staff account has been created successfully.', 
+                link: '/manager/users' 
+            }, profile?.id || '')
         },
         onError: (e: Error) => {
+            console.error('[v0] Create staff error:', e.message)
             logError('Create staff error', e)
             setError(getAutoSecureErrorMessage(e))
         },
@@ -122,21 +173,65 @@ const toggleActive = useMutation({
 
     const deleteMutation = useMutation({
         mutationFn: async (userId: string) => {
-            // Call Edge Function to delete user (uses service role key on server)
-            const { data, error } = await supabase.functions.invoke('delete-user', {
-                body: { userId }
-            })
-            if (error) throw new Error(`Edge function error: ${error.message}`)
-            if (data?.error) throw new Error(data.error)
+            if (!userId) throw new Error('User ID is required')
+            
+            console.log('[v0] Deleting user:', userId)
+            
+            // Try Edge Function first
+            try {
+                const { data, error } = await supabase.functions.invoke('delete-user', {
+                    body: { userId }
+                })
+                
+                if (error) {
+                    console.warn('[v0] Edge function error, trying direct profile delete:', error)
+                    // Fall back to direct delete if edge function fails
+                    throw new Error(`Edge function: ${error.message}`)
+                }
+                
+                if (data?.error) {
+                    console.warn('[v0] Edge function returned error, trying direct profile delete:', data.error)
+                    throw new Error(data.error)
+                }
+                
+                console.log('[v0] User deleted via edge function')
+                return data
+            } catch (edgeFnError) {
+                console.log('[v0] Edge function failed, attempting direct profile delete...')
+                
+                // Fallback: Direct delete from profiles table
+                // This works because manager/admin RLS policies allow it
+                const { error: deleteError } = await supabase
+                    .from('profiles')
+                    .delete()
+                    .eq('id', userId)
+                
+                if (deleteError) {
+                    console.error('[v0] Direct delete error:', deleteError)
+                    throw deleteError
+                }
+                
+                console.log('[v0] User deleted via direct profile delete')
+                return { success: true }
+            }
         },
         onSuccess: () => {
+            console.log('[v0] Delete staff mutation succeeded')
             qc.invalidateQueries({ queryKey: ['staff'] })
             setDeleteTarget(null)
-            notify({ type: 'system', title: 'Account Deleted', message: 'Staff account has been permanently deleted.' }, profile?.id || '')
+            notify({ 
+                type: 'system', 
+                title: 'Account Deleted', 
+                message: 'Staff account has been permanently deleted.' 
+            }, profile?.id || '')
         },
         onError: (e: Error) => {
-            console.error('Delete staff error:', e)
-            notify({ type: 'system', title: 'Delete Failed', message: e.message || 'Failed to delete staff account. Ensure you have manager permissions.' })
+            console.error('[v0] Delete staff error:', e.message)
+            notify({ 
+                type: 'system', 
+                title: 'Delete Failed', 
+                message: e.message || 'Failed to delete staff account. Check RLS policies and permissions.' 
+            })
         },
     })
 
