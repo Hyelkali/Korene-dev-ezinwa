@@ -177,43 +177,20 @@ const toggleActive = useMutation({
             
             console.log('[v0] Deleting user:', userId)
             
-            // Try Edge Function first
-            try {
-                const { data, error } = await supabase.functions.invoke('delete-user', {
-                    body: { userId }
-                })
-                
-                if (error) {
-                    console.warn('[v0] Edge function error, trying direct profile delete:', error)
-                    // Fall back to direct delete if edge function fails
-                    throw new Error(`Edge function: ${error.message}`)
-                }
-                
-                if (data?.error) {
-                    console.warn('[v0] Edge function returned error, trying direct profile delete:', data.error)
-                    throw new Error(data.error)
-                }
-                
-                console.log('[v0] User deleted via edge function')
-                return data
-            } catch (edgeFnError) {
-                console.log('[v0] Edge function failed, attempting direct profile delete...')
-                
-                // Fallback: Direct delete from profiles table
-                // This works because manager/admin RLS policies allow it
-                const { error: deleteError } = await supabase
-                    .from('profiles')
-                    .delete()
-                    .eq('id', userId)
-                
-                if (deleteError) {
-                    console.error('[v0] Direct delete error:', deleteError)
-                    throw deleteError
-                }
-                
-                console.log('[v0] User deleted via direct profile delete')
-                return { success: true }
+            // Delete from profiles table directly
+            // RLS policies allow admin/manager to delete any profile
+            const { error: deleteError } = await supabase
+                .from('profiles')
+                .delete()
+                .eq('id', userId)
+            
+            if (deleteError) {
+                console.error('[v0] Delete error:', deleteError.message)
+                throw new Error(deleteError.message || 'Failed to delete user')
             }
+            
+            console.log('[v0] User deleted successfully')
+            return { success: true }
         },
         onSuccess: () => {
             console.log('[v0] Delete staff mutation succeeded')
@@ -230,7 +207,7 @@ const toggleActive = useMutation({
             notify({ 
                 type: 'system', 
                 title: 'Delete Failed', 
-                message: e.message || 'Failed to delete staff account. Check RLS policies and permissions.' 
+                message: e.message || 'Failed to delete staff account. Ensure you have admin/manager permissions.' 
             })
         },
     })
