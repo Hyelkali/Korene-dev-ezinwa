@@ -294,12 +294,21 @@ export function CaseNotesPage() {
     })
 
     const uploadCvfFile = async (file: File, patientId: string): Promise<string | null> => {
-        const fileExt = file.name.split('.').pop()
-        const fileName = `${patientId}/${Date.now()}.${fileExt}`
-        const { error: uploadError } = await supabase.storage.from('cvf-attachments').upload(fileName, file)
-        if (uploadError) { return null }
-        const { data } = supabase.storage.from('cvf-attachments').getPublicUrl(fileName)
-        return data.publicUrl
+        try {
+            const fileExt = file.name.split('.').pop()
+            const fileName = `${patientId}/${Date.now()}.${fileExt}`
+            const { error: uploadError } = await supabase.storage.from('cvf-attachments').upload(fileName, file)
+            if (uploadError) {
+                console.error('[v0] CVF upload error:', uploadError)
+                throw uploadError
+            }
+            const { data } = supabase.storage.from('cvf-attachments').getPublicUrl(fileName)
+            return data.publicUrl
+        } catch (err) {
+            console.error('[v0] CVF file upload failed:', err)
+            notify({ type: 'system', title: 'Upload Failed', message: 'Failed to upload CVF file. Please try again.' })
+            return null
+        }
     }
 
     const buildInsertData = async (data: FormData) => {
@@ -370,7 +379,7 @@ export function CaseNotesPage() {
             }
         },
         onSuccess: () => {
-            qc.invalidateQueries({ queryKey: ['case-notes'] })
+            qc.invalidateQueries({ queryKey: ['case-notes', profile?.id] })
             setOpen(false)
             reset()
             setPatientDisplay('')
@@ -387,7 +396,15 @@ const deleteMutation = useMutation({
             const { error } = await supabase.from('case_notes').delete().eq('id', id)
             if (error) throw error
         },
-        onSuccess: () => { qc.invalidateQueries({ queryKey: ['case-notes'] }); setDeleteId(null); notify({ type: 'system', title: 'Case Note Deleted', message: 'The case note has been permanently deleted.' }, profile?.id || '') },
+        onSuccess: () => {
+            qc.invalidateQueries({ queryKey: ['case-notes', profile?.id] })
+            setDeleteId(null)
+            notify({ type: 'system', title: 'Case Note Deleted', message: 'The case note has been permanently deleted.' }, profile?.id || '')
+        },
+        onError: (error: Error) => {
+            console.error('[v0] Delete case note error:', error.message)
+            notify({ type: 'system', title: 'Delete Failed', message: error.message || 'Failed to delete case note. Please try again.' }, profile?.id || '')
+        },
     })
 
     const filtered = notes.filter(n => {

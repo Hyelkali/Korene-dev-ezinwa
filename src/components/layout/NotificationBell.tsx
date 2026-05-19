@@ -47,9 +47,12 @@ export function NotificationBell() {
 
   // Fetch notifications from DB on mount
   useEffect(() => {
+    let currentUser: any = null
+
     const fetchNotifications = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
+      currentUser = user
 
       const { data, error } = await supabase
         .from('notifications')
@@ -75,18 +78,16 @@ export function NotificationBell() {
         table: 'notifications',
       }, (payload: any) => {
         const newNotification = payload.new as AppNotification
-        supabase.auth.getUser().then(({ data: { user } }) => {
-          if (user && newNotification.user_id === user.id) {
-            // Avoid duplicates - only add if not already in state
-            const { notifications } = useNotificationStore.getState()
-            if (!notifications.some(n => n.id === newNotification.id)) {
-              useNotificationStore.setState(s => ({
-                notifications: [newNotification, ...s.notifications.filter(n => n.id !== newNotification.id)].slice(0, 50),
-                unreadCount: s.unreadCount + (newNotification.is_read ? 0 : 1),
-              }))
-            }
+        if (currentUser && newNotification.user_id === currentUser.id) {
+          // Avoid duplicates - only add if not already in state
+          const { notifications } = useNotificationStore.getState()
+          if (!notifications.some(n => n.id === newNotification.id)) {
+            useNotificationStore.setState(s => ({
+              notifications: [newNotification, ...s.notifications.filter(n => n.id !== newNotification.id)].slice(0, 50),
+              unreadCount: s.unreadCount + (newNotification.is_read ? 0 : 1),
+            }))
           }
-        })
+        }
       })
       .subscribe()
 
