@@ -18,6 +18,10 @@ DROP POLICY IF EXISTS "profiles_select" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_insert" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_update" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_delete" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_read_own_or_active" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_insert_self_or_service" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_update_self_or_admin" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_delete_admin_only" ON public.profiles;
 
 -- Enable RLS
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
