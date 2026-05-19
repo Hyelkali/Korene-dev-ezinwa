@@ -39,13 +39,13 @@ export function SplashScreen() {
 
             {/* Nav */}
             <nav className="flex items-center justify-between px-4 sm:px-8 py-4 border-b border-white/5">
-                <div className="flex items-center gap-2.5">
-                    <div className="flex items-center justify-center flex-shrink-0 overflow-hidden">
-                        <img src="/icons/logo.png" alt="Logo" className="w-24 h-12 object-contain" />
+                <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-blue-500 flex items-center justify-center flex-shrink-0 overflow-hidden shadow-lg">
+                        <img src="/icons/logo.png" alt="Logo" className="w-8 h-8 sm:w-10 sm:h-10 object-contain" />
                     </div>
-                    <div>
-                        <span className="font-bold text-sm sm:text-base">{clinicName}</span>
-                        <span className="text-white/40 text-xs ml-1.5 hidden sm:inline">Eye Clinic</span>
+                    <div className="flex flex-col justify-center">
+                        <span className="font-bold text-sm sm:text-base leading-snug text-white">{clinicName}</span>
+                        <span className="text-white/40 text-xs hidden sm:block">Eye Clinic Management</span>
                     </div>
                 </div>
                 <div className="flex gap-2">
@@ -140,12 +140,14 @@ export function SplashScreen() {
             </section>
 
             {/* Footer */}
-            <footer className="border-t border-white/5 px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <img src="/icons/logo.png" alt="Logo" className="w-4 h-4 object-contain" />
-                    <span className="text-xs text-white/30">{clinicName} Eye Clinic Management System</span>
+            <footer className="border-t border-white/5 px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                    <div className="w-5 h-5 rounded bg-blue-500 flex items-center justify-center flex-shrink-0">
+                        <img src="/icons/logo.png" alt="Logo" className="w-4 h-4 object-contain" />
+                    </div>
+                    <span className="text-xs text-white/40">{clinicName} Eye Clinic Management System</span>
                 </div>
-                <span className="text-xs text-white/20">© {new Date().getFullYear()} All rights reserved</span>
+                <span className="text-xs text-white/25">© {new Date().getFullYear()} All rights reserved</span>
             </footer>
         </div>
     )

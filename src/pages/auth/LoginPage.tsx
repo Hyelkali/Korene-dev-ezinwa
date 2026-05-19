@@ -137,13 +137,13 @@ export function LoginPage() {
     <div className="min-h-screen flex bg-background">
         {/* Left branding panel — desktop only */}
         <div className="hidden lg:flex flex-col justify-between w-[420px] bg-slate-900 dark:bg-slate-950 p-10 flex-shrink-0">
-            <div className="flex items-center gap-3">
-                <div className="w-16 h-16 rounded-2xl bg-blue-500 flex items-center justify-center overflow-hidden shadow-lg">
-                    <img src="/icons/logo.png" alt="Logo" className="w-14 h-14 object-contain" />
+            <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-xl bg-blue-500 flex items-center justify-center overflow-hidden shadow-lg flex-shrink-0">
+                    <img src="/icons/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
                 </div>
-                <div>
-                    <p className="text-white font-bold text-lg">{clinicName}</p>
-                    <p className="text-slate-400 text-sm">Eye Clinic</p>
+                <div className="flex flex-col justify-center">
+                    <p className="text-white font-bold text-base leading-snug">{clinicName}</p>
+                    <p className="text-slate-400 text-xs">Eye Clinic Management</p>
                 </div>
             </div>
             <div className="relative">
@@ -170,10 +170,11 @@ export function LoginPage() {
             <div className="w-full max-w-sm">
                 {/* Mobile logo */}
                 <div className="lg:hidden text-center mb-8">
-                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-blue-500 mb-4 overflow-hidden shadow-lg">
-                        <img src="/icons/logo.png" alt="Logo" className="w-16 h-16 object-contain" />
+                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-blue-500 mb-4 overflow-hidden shadow-lg">
+                        <img src="/icons/logo.png" alt="Logo" className="w-14 h-14 object-contain" />
                     </div>
-                    <h1 className="text-xl font-bold text-foreground">{clinicName} Eye Clinic</h1>
+                    <h1 className="text-lg font-bold text-foreground leading-snug">{clinicName}</h1>
+                    <p className="text-xs text-muted-foreground mt-1">Eye Clinic Management</p>
                 </div>
 
                 <div className="mb-8">
@@ -241,12 +242,14 @@ export function LoginPage() {
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                        className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-600/75 text-white text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-background"
                         aria-describedby={error ? 'login-error' : undefined}
                     >
                         {isLoading ? (
                             <>
-                                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                                <span className="relative w-4 h-4 flex items-center justify-center">
+                                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                                </span>
                                 <span>Signing in...</span>
                             </>
                         ) : (
