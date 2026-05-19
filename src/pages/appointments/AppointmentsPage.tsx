@@ -171,24 +171,44 @@ export function AppointmentsPage() {
 
     const createMutation = useMutation({
         mutationFn: async (data: FormData) => {
+            // Validate required fields
+            if (!data.patient_id?.trim()) throw new Error('Please select a patient')
+            if (!data.doctor_id?.trim()) throw new Error('Please select a doctor')
+            if (!data.scheduled_at?.trim()) throw new Error('Please select a date and time')
+            if (!data.appointment_type) throw new Error('Please select an appointment type')
+
             const { error } = await supabase.from('appointments').insert({
-                ...data,
+                patient_id: data.patient_id,
+                doctor_id: data.doctor_id,
+                scheduled_at: data.scheduled_at,
+                appointment_type: data.appointment_type,
+                notes: data.notes || null,
                 requested_by: profile?.id,
+                status: 'pending',
             })
-            if (error) throw error
-            // Return the doctor_id so we can use it in onSuccess
+            
+            if (error) {
+                console.error('[v0] Appointment insert error:', error)
+                throw new Error(error.message || 'Failed to create appointment')
+            }
             return { doctor_id: data.doctor_id }
         },
         onSuccess: (data) => {
             qc.invalidateQueries({ queryKey: ['appointments'] })
             qc.invalidateQueries({ queryKey: ['appointments-calendar'] })
             qc.invalidateQueries({ queryKey: ['admin-calendar'] })
-            setOpen(false); reset(); setPatientDisplay('')
+            setOpen(false)
+            reset()
+            setPatientDisplay('')
             const link = profile?.role === 'doctor' ? '/doctor/appointments' : profile?.role === 'frontdesk' ? '/frontdesk/appointments' : '/admin/patients'
-            // Notify the doctor that a new appointment was booked for them
             if (data?.doctor_id) {
                 notify({ type: 'appointment', title: 'New Appointment Booked', message: 'A new appointment has been scheduled for you.', link }, data.doctor_id)
             }
+            notify({ type: 'appointment', title: 'Appointment Created', message: 'Appointment has been scheduled successfully.' })
+        },
+        onError: (error: Error) => {
+            console.error('[v0] Appointment mutation error:', error)
+            alert(`Failed to create appointment: ${error.message}`)
         },
     })
 

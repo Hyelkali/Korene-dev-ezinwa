@@ -15,13 +15,15 @@ export function useAuth() {
   const logout = useCallback(async () => {
     try {
       await supabase.auth.signOut()
-      signOut()
-      navigate('/login', { replace: true })
     } catch (error) {
+      console.error('Logout error:', error)
+    } finally {
+      // Clear store and navigate regardless of logout success
       signOut()
-      navigate('/login', { replace: true })
+      // Force full page reload to clear any residual state
+      window.location.href = '/login'
     }
-  }, [signOut, navigate])
+  }, [signOut])
 
   return { login, logout }
 }
